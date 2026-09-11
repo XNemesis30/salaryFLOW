@@ -1,4 +1,4 @@
-const CACHE_NAME = 'salaryflow-v2';
+const CACHE_NAME = 'salaryflow-v3';
 
 // Detect the base path automatically (works for GitHub Pages subfolders AND root)
 const BASE = self.location.pathname.replace('/sw.js', '');
