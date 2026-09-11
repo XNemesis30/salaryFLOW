@@ -247,6 +247,20 @@ function bankBalance(upY,upM){
   return bal;
 }
 
+function totalSavedBalance(upY,upM){
+  const salary=salaryBalanceAt(upY,upM);
+  return Math.max(0,salary+walletBalance(upY,upM)+bankBalance(upY,upM));
+}
+
+function salaryBalanceAt(upY,upM){
+  let balance=0;
+  Object.keys(db).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().forEach(k=>{
+    const [year,month]=k.split('-').map(Number);
+    if(year<upY||(year===upY&&month-1<=upM)){const d=db[k];balance+=d.salaries.reduce((a,x)=>a+x.amount,0)-d.withdrawals.reduce((a,x)=>a+x.amount,0);}
+  });
+  return Math.max(0,balance);
+}
+
 function fmt(n){if(Math.abs(n)>=100000)return '৳'+(n/100000).toFixed(1)+'L';if(Math.abs(n)>=1000)return '৳'+(n/1000).toFixed(1)+'k';return '৳'+Math.round(n).toLocaleString();}
 function fmtF(n){return '৳'+Math.round(n||0).toLocaleString();}
 function fmtD(s){return new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'});}
@@ -452,14 +466,13 @@ function vExpenses(){
 
 function savingsStats(){
   const goal=Number(settings.savingsGoal)||0;
-  const saved=Math.max(0,bankBalance(curY,curM));
+  const saved=totalSavedBalance(curY,curM);
   const months=[];
   Object.keys(db).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().forEach(k=>{
     const d=db[k];
-    const inTotal=(d.withdrawals||[]).filter(x=>x.dest==='bank').reduce((a,x)=>a+x.amount,0)+(d.bankTx||[]).filter(x=>x.type==='deposit').reduce((a,x)=>a+x.amount,0);
-    const outTotal=(d.bankTx||[]).filter(x=>x.type==='withdrawal').reduce((a,x)=>a+x.amount,0);
+    const inTotal=(d.salaries||[]).reduce((a,x)=>a+x.amount,0)+(d.bankTx||[]).filter(x=>x.type==='deposit').reduce((a,x)=>a+x.amount,0);
     const expenses=(d.expenses||[]).reduce((a,x)=>a+x.amount,0);
-    if(inTotal||outTotal||expenses)months.push({net:inTotal-outTotal,expenses});
+    if(inTotal||expenses)months.push({net:inTotal-expenses,expenses});
   });
   const sample=months.slice(-6);
   const rate=sample.length?sample.reduce((a,x)=>a+x.net,0)/sample.length:0;
@@ -598,7 +611,7 @@ function openModal(type){
     <div class="btn-row"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveExpense()">Save</button></div>`;
   } else if(type==='savingsGoal'){
     c=`<div class="modal-title">Savings goal</div>
-    <div class="hint">Your saved amount comes from the existing Bank balance, so all current entries are included.</div>
+    <div class="hint">Your saved amount combines remaining salary, wallet balance, and bank balance, while subtracting recorded expenses.</div>
     <div class="field"><label>Target amount (৳)</label><input type="number" id="m_goal" value="${settings.savingsGoal||''}" placeholder="e.g. 100000" inputmode="decimal"/></div>
     <div class="btn-row"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSavingsGoal()">Save goal</button></div>`;
   }
